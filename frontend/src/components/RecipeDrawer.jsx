@@ -1,208 +1,138 @@
-
- //RecipeDrawer Component
- //Side drawer that shows detailed information about a selected recipe
- //Opens from the right side when a recipe row is clicked
-
-
-import React, { useState } from 'react';
+import React from 'react';
+import { X, Clock, Users, Flame, ChefHat, Timer, AlignLeft } from 'lucide-react';
 
 function RecipeDrawer({ recipe, isOpen, onClose }) {
-  // State to control whether time details (prep/cook time) are expanded
-  const [isTimeExpanded, setIsTimeExpanded] = useState(false);
+  if (!isOpen || !recipe) return null;
 
-  // If drawer is not open or no recipe selected, don't render anything
-  if (!isOpen || !recipe) {
-    return null;
-  }
+  // Helper to safely parse nutrients
+  const getNutrients = () => {
+    try {
+      return typeof recipe.nutrients === 'string'
+        ? JSON.parse(recipe.nutrients)
+        : recipe.nutrients || {};
+    } catch (e) {
+      return {};
+    }
+  };
 
-  // Parse nutrients from JSON if it's a string, otherwise use as-is
-  const nutrients = typeof recipe.nutrients === 'string' 
-    ? JSON.parse(recipe.nutrients) 
-    : recipe.nutrients;
+  const nutrients = getNutrients();
+
+  // Helper to safely parse lists (Ingredients/Instructions)
+  const parseList = (data) => {
+    if (!data) return [];
+    if (Array.isArray(data)) return data;
+    try {
+        // Handle Python-style string lists or JSON strings
+        return JSON.parse(data.replace(/'/g, '"'));
+    } catch {
+        // Fallback: split by newlines if it's just a text block
+        return data.toString().split('\n').filter(line => line.trim());
+    }
+  };
+
+  const ingredients = parseList(recipe.ingredients);
+  const instructions = parseList(recipe.instructions);
 
   return (
     <>
-      {/* Overlay - Dark background that covers the main content */}
-      <div 
-        className={`drawer-overlay ${isOpen ? 'open' : ''}`}
-        onClick={onClose}  // Close drawer when clicking outside
-      ></div>
-
-      {/* Drawer - Slide-in panel from right side */}
+      <div className={`drawer-overlay ${isOpen ? 'open' : ''}`} onClick={onClose} />
+      
       <div className={`drawer ${isOpen ? 'open' : ''}`}>
-        
-        {/* Drawer Header */}
+        {/* --- Header (Sticky) --- */}
         <div className="drawer-header">
-          <div>
-            <h2>{recipe.title}</h2>
-            <p className="cuisine-tag">{recipe.cuisine || 'N/A'}</p>
+          <div className="header-top">
+            <span className="cuisine-badge">{recipe.cuisine || 'General'}</span>
+            <button className="close-btn" onClick={onClose}>
+              <X size={24} />
+            </button>
           </div>
-          {/* Close Button */}
-          <button 
-            className="close-button"
-            onClick={onClose}
-            aria-label="Close drawer"
-          >
-            ✕
-          </button>
+          <h2>{recipe.title}</h2>
         </div>
 
-        {/* Drawer Content */}
-        <div className="drawer-content">
-          
-          {/* Description Section */}
-          <div className="detail-section">
-            <h3>Description</h3>
-            <p>{recipe.description || 'No description available'}</p>
-          </div>
-
-          {/* Time Section */}
-          <div className="detail-section">
-            <div 
-              className="expandable-header"
-              onClick={() => setIsTimeExpanded(!isTimeExpanded)}
-            >
-              <h3>Total Time</h3>
-              {/* Expand/Collapse Icon */}
-              <span className="expand-icon">
-                {isTimeExpanded ? '▼' : '▶'}
-              </span>
-            </div>
+        {/* --- Body (Scrollable) --- */}
+        <div className="drawer-body">
             
-            <p className="time-value">
-              {recipe.total_time ? `${recipe.total_time} minutes` : 'N/A'}
-            </p>
-
-            {/* Expanded Time Details - shown only when expanded */}
-            {isTimeExpanded && (
-              <div className="time-details">
-                <div className="time-item">
-                  <strong>Prep Time:</strong>
-                  <span>{recipe.prep_time ? `${recipe.prep_time} min` : 'N/A'}</span>
+            {/* Stats Grid */}
+            <div className="stats-grid">
+                <div className="stat-item">
+                    <Clock size={18} className="stat-icon" />
+                    <div>
+                        <span className="stat-label">Total Time</span>
+                        <span className="stat-value">{recipe.total_time || 0} m</span>
+                    </div>
                 </div>
-                <div className="time-item">
-                  <strong>Cook Time:</strong>
-                  <span>{recipe.cook_time ? `${recipe.cook_time} min` : 'N/A'}</span>
+                <div className="stat-item">
+                    <Users size={18} className="stat-icon" />
+                    <div>
+                        <span className="stat-label">Servings</span>
+                        <span className="stat-value">{recipe.serves || '-'}</span>
+                    </div>
                 </div>
-              </div>
-            )}
-          </div>
-
-          {/* Rating Section */}
-          <div className="detail-section">
-            <h3>Rating</h3>
-            <div className="rating-display">
-              {recipe.rating ? (
-                <>
-                  <span className="rating-stars">
-                    {'★'.repeat(Math.floor(recipe.rating))}
-                    {'☆'.repeat(5 - Math.floor(recipe.rating))}
-                  </span>
-                  <span className="rating-number">{recipe.rating.toFixed(1)} / 5.0</span>
-                </>
-              ) : (
-                <span>No rating available</span>
-              )}
+                <div className="stat-item">
+                    <Flame size={18} className="stat-icon" />
+                    <div>
+                        <span className="stat-label">Calories</span>
+                        <span className="stat-value">{nutrients.calories || '-'}</span>
+                    </div>
+                </div>
             </div>
-          </div>
 
-          {/* Servings Section */}
-          <div className="detail-section">
-            <h3>Serves</h3>
-            <p>{recipe.serves || 'N/A'}</p>
-          </div>
-
-          {/* Nutrition Section */}
-          <div className="detail-section">
-            <h3>Nutritional Information</h3>
-            
-            {nutrients && Object.keys(nutrients).length > 0 ? (
-              <table className="nutrition-table">
-                <thead>
-                  <tr>
-                    <th>Nutrient</th>
-                    <th>Amount</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {/* Calories */}
-                  {nutrients.calories && (
-                    <tr>
-                      <td>Calories</td>
-                      <td>{nutrients.calories}</td>
-                    </tr>
-                  )}
-                  
-                  {/* Carbohydrates */}
-                  {nutrients.carbohydrateContent && (
-                    <tr>
-                      <td>Carbohydrates</td>
-                      <td>{nutrients.carbohydrateContent}</td>
-                    </tr>
-                  )}
-                  
-                  {/* Cholesterol */}
-                  {nutrients.cholesterolContent && (
-                    <tr>
-                      <td>Cholesterol</td>
-                      <td>{nutrients.cholesterolContent}</td>
-                    </tr>
-                  )}
-                  
-                  {/* Fiber */}
-                  {nutrients.fiberContent && (
-                    <tr>
-                      <td>Fiber</td>
-                      <td>{nutrients.fiberContent}</td>
-                    </tr>
-                  )}
-                  
-                  {/* Protein */}
-                  {nutrients.proteinContent && (
-                    <tr>
-                      <td>Protein</td>
-                      <td>{nutrients.proteinContent}</td>
-                    </tr>
-                  )}
-                  
-                  {/* Saturated Fat */}
-                  {nutrients.saturatedFatContent && (
-                    <tr>
-                      <td>Saturated Fat</td>
-                      <td>{nutrients.saturatedFatContent}</td>
-                    </tr>
-                  )}
-                  
-                  {/* Sodium */}
-                  {nutrients.sodiumContent && (
-                    <tr>
-                      <td>Sodium</td>
-                      <td>{nutrients.sodiumContent}</td>
-                    </tr>
-                  )}
-                  
-                  {/* Sugar */}
-                  {nutrients.sugarContent && (
-                    <tr>
-                      <td>Sugar</td>
-                      <td>{nutrients.sugarContent}</td>
-                    </tr>
-                  )}
-                  
-                  {/* Total Fat */}
-                  {nutrients.fatContent && (
-                    <tr>
-                      <td>Total Fat</td>
-                      <td>{nutrients.fatContent}</td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            ) : (
-              <p>No nutritional information available</p>
+            {/* Description */}
+            {recipe.description && (
+                <div className="recipe-section description">
+                    <p>"{recipe.description}"</p>
+                </div>
             )}
-          </div>
 
+            <hr className="divider" />
+
+            {/* Ingredients */}
+            <div className="recipe-section">
+                <h3><ChefHat size={20} /> Ingredients</h3>
+                <ul className="ingredients-list">
+                    {ingredients.map((item, index) => (
+                        <li key={index}>
+                            <span className="bullet">•</span>
+                            <span>{item}</span>
+                        </li>
+                    ))}
+                </ul>
+            </div>
+
+            <hr className="divider" />
+
+            {/* Instructions */}
+            <div className="recipe-section">
+                <h3><AlignLeft size={20} /> Instructions</h3>
+                <div className="instructions-list">
+                    {instructions.map((step, index) => (
+                        <div key={index} className="instruction-step">
+                            <div className="step-number">{index + 1}</div>
+                            <p>{step}</p>
+                        </div>
+                    ))}
+                </div>
+            </div>
+
+            <hr className="divider" />
+
+            {/* Nutrition Facts Grid */}
+            <div className="recipe-section">
+                <h3>Nutrition Facts</h3>
+                <div className="nutrition-grid">
+                    {Object.entries(nutrients).map(([key, value]) => {
+                        if (key === 'calories') return null; // Already shown at top
+                        // Format label: "fatContent" -> "Fat Content"
+                        const label = key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase()).replace('Content', '');
+                        return (
+                            <div key={key} className="nutrient-card">
+                                <span className="nutrient-label">{label}</span>
+                                <span className="nutrient-value">{value}</span>
+                            </div>
+                        );
+                    })}
+                </div>
+            </div>
         </div>
       </div>
     </>
